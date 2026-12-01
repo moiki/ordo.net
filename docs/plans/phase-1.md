@@ -85,9 +85,9 @@ Commit mapping inferred from `git log` (the agent had no copy of this plan when 
 | 3 | `c953243` | Done |
 | 4 | `166120d` | Done, **without** PostgreSQL integration tests |
 | 5 | `111441a` | Done, **without** PostgreSQL integration tests and without the real-database concurrency test |
-| 5b | in progress | Approved 2026-11-27. **Absorbs Slice 6**: integration test projects covering missing slice 4/5 PostgreSQL integration and Phase 1 E2E/concurrency "Done when" criteria. Also includes RabbitMQ test static-state fix and ADR 0007 draft (Proposed, no implementation). |
+| 5b | `38d3785`..`bb5a191` (6 commits) | Done 2026-12-01. Absorbed Slice 6: integration projects cover the missing slice 4/5 PostgreSQL integration and the Phase 1 E2E/concurrency "Done when" criteria. Also includes the RabbitMQ test static-state fix and ADR 0007 draft (Proposed, no implementation). |
 | 6 | absorbed by 5b | E2E scope moved into 5b to avoid duplicated setup. |
-| 7 | not started | Pending after 5b: READMEs for new projects, dual-write/limits report, final commands. Do not tick roadmap. |
+| 7 | docs commits of 2026-12-01 | Done: READMEs normalized, documentation drift fixed, `docs/reports/phase-1-final-2026-12-01.md` written, full validation green (77/77). Roadmap **not** ticked; ADR statuses unchanged. Awaiting human gate. |
 
 Open items found in the slice 5 review:
 
