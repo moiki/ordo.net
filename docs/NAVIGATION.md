@@ -160,7 +160,7 @@ Paso a paso con archivos:
 | Colas de reintento hacen dead-letter al **default exchange** | Si se hiciera a `ordo.events`, todos los suscriptores volverían a recibir el mensaje. | `docs/messaging.md` · DLQ/retry aún no implementado; pendiente `TODO(phase-2)`. |
 | Concurrencia optimista con `xmin` en `StockItem` | Conflicto en consumer es **transitorio** (reintento), no un fallo de negocio. | `StockItemConfiguration`, `EfCoreUnitOfWork`, tests de Inventory. |
 | Publicación directa en Fase 1 | Dual-write asumido y documentado; no se "arregla" antes de tiempo. | `CreateOrderHandler`, README de Orders.Application. |
-| Inbox/Outbox hechos a mano en Fase 2 | Son centrales para los objetivos de aprendizaje; los frameworks esconden la mecánica. | ADR 0003 (aún `Proposed`). |
+| Inbox/Outbox hechos a mano en Fase 2 | Son centrales para los objetivos de aprendizaje; los frameworks esconden la mecánica. | ADR 0003 (Accepted). |
 | API devuelve orden `Pending`/`AwaitingPayment`, no espera al saga | La consistencia entre servicios es eventual y la API lo refleja. | `docs/architecture.md`. |
 | README por proyecto y tests de arquitectura desde el inicio | Cada proyecto nace documentado; los tests fallan si falta README o aparece una referencia prohibida. | `ProjectReadmePresenceTests`. |
 
@@ -168,13 +168,13 @@ Paso a paso con archivos:
 
 | ADR | Estado | Decisión en una línea |
 |---|---|---|
-| [0001](adr/0001-monorepo-with-single-slnx.md) | Proposed | Monorepo con un solo `Ordo.slnx`. |
-| [0002](adr/0002-eda-with-broker-behind-ports.md) | Proposed | EDA con el broker detrás de puertos; RabbitMQ primero, Kafka después. |
-| [0003](adr/0003-hand-built-outbox-and-inbox.md) | Proposed | Outbox e inbox hechos a mano (Fase 2). |
+| [0001](adr/0001-monorepo-with-single-slnx.md) | **Accepted** | Monorepo con un solo `Ordo.slnx`. |
+| [0002](adr/0002-eda-with-broker-behind-ports.md) | **Accepted** | EDA con el broker detrás de puertos; RabbitMQ primero, Kafka después. |
+| [0003](adr/0003-hand-built-outbox-and-inbox.md) | **Accepted** | Outbox e inbox hechos a mano (Fase 2). |
 | [0004](adr/0004-dotnet-10-lts-as-initial-target.md) | **Accepted** | `net10.0`, SDK 10.0.203; no migrar a .NET 11 sin nueva ADR. |
 | [0005](adr/0005-cqrs-with-explicit-handlers-and-decorators.md) | **Accepted** | CQRS con handlers explícitos y decorators; sin mediator. |
 | [0006](adr/0006-integration-event-metadata-members.md) | **Accepted** | `EventType` y `PartitionKey` son miembros de `IIntegrationEvent`, pero no se serializan. |
-| [0007](adr/0007-message-context-for-integration-handlers.md) | Proposed | Dar `EventId`/`OccurredAtUtc` reales a los handlers desde el envelope. Sin implementar. |
+| [0007](adr/0007-message-context-for-integration-handlers.md) | **Accepted** | Dar `EventId`/`OccurredAtUtc` reales a los handlers desde el envelope. Aún sin implementar. |
 
 ## Estado real y pendientes intencionales
 
@@ -183,7 +183,7 @@ Paso a paso con archivos:
 - No existe Inbox ni Outbox; el único `TODO(phase-2)` en producción es la DLQ en `RabbitMqConsumerHost.cs`.
 - Los decorators de ADR 0005 están diseñados pero **no hay clases decorator** todavía.
 - `PUT /inventory/stock/{productId}` no tiene autenticación: usar solo en local.
-- ADRs 0001–0003 y 0007 siguen en `Proposed`: solo el humano las acepta.
+- ADRs 0001–0007 están `Accepted` (0001–0003 y 0007 aceptadas el 2026-12-01). ADR 0007 sigue sin implementar.
 
 ## Inconsistencias que te vas a encontrar
 

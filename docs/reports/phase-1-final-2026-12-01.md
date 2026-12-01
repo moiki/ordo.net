@@ -108,12 +108,14 @@ Infra local usada: `postgres:16.16-alpine`, `rabbitmq:4.4.1-management-alpine`, 
 
 ## 7. Decisiones pendientes (gate humano)
 
+> **Actualización 2026-12-01:** el humano aceptó las ADRs 0001, 0002, 0003 y 0007 con fecha 2026-12-01. Sus archivos se actualizaron a `Status: Accepted`. ADR 0007 sigue sin implementar. El checkbox del roadmap permanece sin marcar; solo el humano lo marca.
+
 El agente **no** modificó el estado de ninguna ADR ni ningún checkbox del roadmap.
 
-1. **ADR 0001** (monorepo con `.slnx`) — `Proposed`.
-2. **ADR 0002** (EDA con broker detrás de puertos) — `Proposed`.
-3. **ADR 0003** (outbox/inbox hechos a mano) — `Proposed`.
-4. **ADR 0007** (contexto de mensaje en handlers) — `Proposed`, sin implementar; deja el gap de `OccurredAtUtc` descrito en la sección 4.
+1. **ADR 0001** (monorepo con `.slnx`) — `Accepted` (2026-12-01).
+2. **ADR 0002** (EDA con broker detrás de puertos) — `Accepted` (2026-12-01).
+3. **ADR 0003** (outbox/inbox hechos a mano) — `Accepted` (2026-12-01).
+4. **ADR 0007** (contexto de mensaje en handlers) — `Accepted` (2026-12-01), sin implementar; deja el gap de `OccurredAtUtc` descrito en la sección 4.
 5. **Marcar o no la Fase 1** en `docs/roadmap.md`.
 
 ## 8. Desviaciones de los docs y conflictos reportados

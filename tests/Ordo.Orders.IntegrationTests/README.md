@@ -12,4 +12,4 @@
 
 **How to test:** `dotnet test tests/Ordo.Orders.IntegrationTests -c Release --verbosity minimal` (requires Docker).
 
-**Status:** 3 tests covering the Phase 1 "Done when" end-to-end criteria. Event metadata read from `[JsonIgnore]` members is still a known gap (ADR 0007, Proposed), so assertions target HTTP/DB state.
+**Status:** 3 tests covering the Phase 1 "Done when" end-to-end criteria. Event metadata read from `[JsonIgnore]` members is still a known gap (ADR 0007, Accepted but not yet implemented), so assertions target HTTP/DB state.

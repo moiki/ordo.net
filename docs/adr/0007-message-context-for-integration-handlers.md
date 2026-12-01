@@ -1,7 +1,8 @@
 # 0007. Pass message context to integration event handlers
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
+- Accepted: 2026-12-01
 
 ## Context
 

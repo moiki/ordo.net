@@ -1,7 +1,8 @@
 # 0003. Hand-built outbox and inbox
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-24
+- Accepted: 2026-12-01
 
 ## Context
 

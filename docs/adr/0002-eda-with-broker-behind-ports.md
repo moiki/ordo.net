@@ -1,7 +1,8 @@
 # 0002. EDA with broker behind ports
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-24
+- Accepted: 2026-12-01
 
 ## Context
 

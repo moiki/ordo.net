@@ -71,7 +71,7 @@ Dependency order: `0 → 1 → 2 → 3 → 4 → 5 → 6 → 7`.
 6. **CI with Testcontainers:** if the runner has no Docker, report it clearly instead of skipping tests.
 7. **Test isolation:** unique DB names/queue or exchange names per test collection to avoid interference between hosts.
 8. **Integration flakiness:** async E2E tests must use polling with timeout (no `Thread.Sleep`); both hosts started before triggering the flow; avoid shared static mutable state.
-9. **Handler metadata gap:** handlers currently see default `EventId/OccurredAtUtc` from body-deserialized `[JsonIgnore]` members. 5b integration tests must assert observable behavior (HTTP/DB/reservations), not this internal gap. ADR 0007 remains Proposed.
+9. **Handler metadata gap:** handlers currently see default `EventId/OccurredAtUtc` from body-deserialized `[JsonIgnore]` members. 5b integration tests must assert observable behavior (HTTP/DB/reservations), not this internal gap. ADR 0007 is Accepted (2026-12-01) but not implemented.
 
 ## 7. Progress log
 
@@ -91,7 +91,7 @@ Commit mapping inferred from `git log` (the agent had no copy of this plan when 
 
 Open items found in the slice 5 review:
 
-- `EventId` and `OccurredAtUtc` are read from AMQP headers into the envelope, but the handler receives the body-deserialized event, where those `[JsonIgnore]` members are empty. ADR 0007 draft created as Proposed (`docs/adr/0007-message-context-for-integration-handlers.md`); no implementation.
+- `EventId` and `OccurredAtUtc` are read from AMQP headers into the envelope, but the handler receives the body-deserialized event, where those `[JsonIgnore]` members are empty. ADR 0007 draft created as Proposed (`docs/adr/0007-message-context-for-integration-handlers.md`); accepted 2026-12-01, still no implementation.
 - Mutable static state in `RecordingHandler` and `TransientHandler` (`tests/Ordo.Messaging.RabbitMq.Tests/RabbitMqAdapterTests.cs`) — fixed in 5b.
-- ADR 0001 to 0003 still `Proposed`.
+- ADR 0001 to 0003 accepted 2026-12-01.
 - `docs/NAVIGATION.md` drift (non-normative guide) — snapshot/banner/clarifications updated in docs changes; still non-normative.
