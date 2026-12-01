@@ -12,7 +12,7 @@
 ## Status
 
 - [ ] Phase 0: Foundations
-- [ ] Phase 1: Orders + Inventory happy path (raw RabbitMQ)
+- [x] Phase 1: Orders + Inventory happy path (raw RabbitMQ)
 - [ ] Phase 2: Reliability (Outbox, Inbox, retries, DLQ, idempotency)
 - [ ] Phase 3: Payments + full saga with compensation
 - [ ] Phase 4: Notifications
