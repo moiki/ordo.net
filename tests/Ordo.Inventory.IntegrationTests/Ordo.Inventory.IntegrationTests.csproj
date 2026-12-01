@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Testcontainers.RabbitMq" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Inventory\Ordo.Inventory.Api\Ordo.Inventory.Api.csproj" />
+    <ProjectReference Include="..\..\src\Inventory\Ordo.Inventory.Infrastructure\Ordo.Inventory.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Orders\Ordo.Orders.Infrastructure\Ordo.Orders.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

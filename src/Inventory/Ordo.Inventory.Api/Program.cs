@@ -67,3 +67,5 @@ await app.RunAsync();
 
 // HTTP-only request shape. It never escapes into Application or Domain.
 public sealed record SetStockRequest(int Quantity);
+
+public partial class Program;

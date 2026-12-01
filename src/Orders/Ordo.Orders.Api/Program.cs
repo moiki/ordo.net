@@ -91,3 +91,5 @@ public sealed record CreateOrderRequest(
     Guid CustomerId,
     string Currency,
     IReadOnlyList<CreateOrderLine> Lines);
+
+public partial class Program;
