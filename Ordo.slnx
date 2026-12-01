@@ -2,6 +2,7 @@
   <Folder Name="/src/" />
   <Folder Name="/src/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/Ordo.BuildingBlocks.Messaging.Abstractions/Ordo.BuildingBlocks.Messaging.Abstractions.csproj" />
+    <Project Path="src/BuildingBlocks/Ordo.BuildingBlocks.Messaging.EfCore/Ordo.BuildingBlocks.Messaging.EfCore.csproj" />
     <Project Path="src/BuildingBlocks/Ordo.BuildingBlocks.Messaging.RabbitMq/Ordo.BuildingBlocks.Messaging.RabbitMq.csproj" />
   </Folder>
   <Folder Name="/src/Contracts/">
@@ -24,6 +25,7 @@
     <Project Path="tests/Ordo.Inventory.IntegrationTests/Ordo.Inventory.IntegrationTests.csproj" />
     <Project Path="tests/Ordo.Inventory.Tests/Ordo.Inventory.Tests.csproj" />
     <Project Path="tests/Ordo.Messaging.Abstractions.Tests/Ordo.Messaging.Abstractions.Tests.csproj" />
+    <Project Path="tests/Ordo.Messaging.EfCore.Tests/Ordo.Messaging.EfCore.Tests.csproj" />
     <Project Path="tests/Ordo.Messaging.RabbitMq.Tests/Ordo.Messaging.RabbitMq.Tests.csproj" />
     <Project Path="tests/Ordo.Orders.IntegrationTests/Ordo.Orders.IntegrationTests.csproj" />
     <Project Path="tests/Ordo.Orders.Tests/Ordo.Orders.Tests.csproj" />

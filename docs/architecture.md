@@ -114,7 +114,7 @@ src/Orders/
 | `Ordo.Contracts` | nothing (BCL only) |
 | `BuildingBlocks.Messaging.Abstractions` | `Ordo.Contracts` only (it needs `IIntegrationEvent`, which lives in `Ordo.Contracts`) |
 | `BuildingBlocks.Messaging.RabbitMq` (Phase 1) | `Messaging.Abstractions` |
-| `BuildingBlocks.Messaging.EfCore` (Phase 2) | `Messaging.Abstractions` — not yet created |
+| `BuildingBlocks.Messaging.EfCore` (Phase 2) | `Messaging.Abstractions`; outbox mapping and publisher (slice 2.1) |
 | Test projects | the projects they test, plus test libraries |
 
 Cross-service rule: **no project of service A may reference any project of service B.** The only shared project is `Ordo.Contracts`.

@@ -1,15 +1,15 @@
 # Mapa de Ordo: cómo navegar la solución y por qué está así
 
-> **Instantánea verificada al cierre de la Fase 1, fecha 2026-12-01 (último commit de código: `bb5a191`). No normativo.**
+> **Instantánea verificada al cierre de la Fase 1 y actualizada con el slice 2.1, fecha 2026-12-01 (último commit de código de Fase 1: `bb5a191`). No normativo.**
 
-Esta guía explica los **18 proyectos** de `Ordo.slnx`, qué responsabilidad tiene cada uno y **por qué** existe con esos límites. Está pensada para abrirla junto al repositorio: empieza por la ruta rápida, baja al mapa de proyectos y, cuando quieras entender una decisión, salta a la tabla de "Decisiones y su porqué" o a la ADR correspondiente. Los identificadores, rutas y eventos se dejan en inglés para que coincidan con el código.
+Esta guía explica los **20 proyectos** de `Ordo.slnx`, qué responsabilidad tiene cada uno y **por qué** existe con esos límites. Está pensada para abrirla junto al repositorio: empieza por la ruta rápida, baja al mapa de proyectos y, cuando quieras entender una decisión, salta a la tabla de "Decisiones y su porqué" o a la ADR correspondiente. Los identificadores, rutas y eventos se dejan en inglés para que coincidan con el código.
 
 > **Regla de oro:** `AGENTS.md` manda. `docs/` es la fuente detallada. Las ADRs explican *por qué*; no se reescriben, se suplementan con una nueva.
 
 ## Ruta rápida
 
 1. Lee `AGENTS.md` (reglas no negociables) y `docs/roadmap.md` (fase actual y criterios de "hecho").
-2. Abre `Ordo.slnx`: 18 proyectos en `src/BuildingBlocks`, `src/Contracts`, `src/Orders`, `src/Inventory` y `tests`.
+2. Abre `Ordo.slnx`: 20 proyectos en `src/BuildingBlocks`, `src/Contracts`, `src/Orders`, `src/Inventory` y `tests`.
 3. Elige un caso de uso y síguelo en [Sigue un mensaje de punta a punta](#sigue-un-mensaje-de-punta-a-punta).
 4. Para entender cualquier límite, busca la fila en [Decisiones y su porqué](#decisiones-y-su-porqué).
 5. Verifica siempre con los cuatro comandos de [Comandos](#comandos-y-siguiente-paso).
@@ -23,26 +23,28 @@ Esta guía explica los **18 proyectos** de `Ordo.slnx`, qué responsabilidad tie
 | **CQRS sin librería mediadora** | `ICommandHandler<T,TResult>` / `IQueryHandler<T,TResult>` se inyectan y se llaman directamente desde endpoints y consumers. | Adapters ya son el despachador; un mediator es una dependencia innecesaria y MediatR tiene riesgo de licencia (ADR 0005). |
 
 ```
-Ordo.slnx  (18 proyectos)
+Ordo.slnx  (20 proyectos)
 ├── src/
-│   ├── BuildingBlocks/  Messaging.Abstractions · Messaging.RabbitMq
+│   ├── BuildingBlocks/  Messaging.Abstractions · Messaging.EfCore · Messaging.RabbitMq
 │   ├── Contracts/       Ordo.Contracts
 │   ├── Orders/          Domain · Application · Infrastructure · Api
 │   └── Inventory/       Domain · Application · Infrastructure · Api
 └── tests/               ArchitectureTests · Orders.Tests · Inventory.Tests
-                         Messaging.Abstractions.Tests · Messaging.RabbitMq.Tests
+                         Messaging.Abstractions.Tests · Messaging.EfCore.Tests
+                         Messaging.RabbitMq.Tests
                          Orders.IntegrationTests · Inventory.IntegrationTests
 ```
 
 ## Mapa de proyectos
 
-Abreviaturas de referencias: **D** = `Domain` propio, **A** = `Application` propio, **C** = `Ordo.Contracts`, **MA** = `Messaging.Abstractions`, **MR** = `Messaging.RabbitMq`, **Infra** = `Infrastructure` propio.
+Abreviaturas de referencias: **D** = `Domain` propio, **A** = `Application` propio, **C** = `Ordo.Contracts`, **MA** = `Messaging.Abstractions`, **ME** = `Messaging.EfCore`, **MR** = `Messaging.RabbitMq`, **Infra** = `Infrastructure` propio.
 
 | Proyecto | Capa | Refs | Responsabilidad | Por qué existe / regla clave |
 |---|---|---|---|---|
 | `Ordo.Contracts` | Contracts | — | Eventos de integración inmutables (`OrderCreatedV1`, `StockReservedV1`, `StockRejectedV1`). | Único código compartido entre servicios. Nunca contiene dominio ni .NET type names en el wire. |
 | `Messaging.Abstractions` | BuildingBlocks | C | Puertos (`IIntegrationEventPublisher`, `IIntegrationEventHandler<T>`, `IBrokerPublisher`), envelope y reglas JSON. | Solo técnico y broker-agnóstico; si aparece dominio aquí, se detiene el trabajo (ADR 0002, 0006). |
 | `Messaging.RabbitMq` | BuildingBlocks | MA | Adaptador RabbitMQ 7.x async: conexión, topología, confirms, consumer con ack manual. | Aísla exchanges, routing keys, quorum queues y prefetch fuera de Application. DLQ/retry completo queda pendiente para Fase 2 (`TODO(phase-2)`). |
+| `Messaging.EfCore` | BuildingBlocks | MA | Outbox sobre EF Core (slice 2.1): `OutboxMessage`, `IOutboxDbContext`, `EfCoreIntegrationEventPublisher` y mapeo de tabla. | El publisher añade la fila al `DbContext` del servicio; el relay y el inbox llegan en slices posteriores. Sin lógica de negocio. |
 | `Orders.Domain` | Domain | — | `Order`, `OrderLine`, `Money`, `OrderStatus`, eventos de dominio. | BCL únicamente. Las transiciones inválidas se rechazan **dentro del agregado**, no en la API. |
 | `Orders.Application` | Application | D, C, MA | `CreateOrderHandler`, `GetOrderHandler`, consumers de stock, `Result`/`Error`, mapper a `OrderCreatedV1`. | Define puertos y orquesta casos de uso; sin EF, sin RabbitMQ, sin ASP.NET. |
 | `Orders.Infrastructure` | Infrastructure | A, D, C, MA | `OrdersDbContext`, repositorios, UoW y la migración `InitialCreate`. | Implementa los puertos; es el único lugar que sabe Npgsql/EF Core. Base de datos propia. |
@@ -51,10 +53,11 @@ Abreviaturas de referencias: **D** = `Domain` propio, **A** = `Application` prop
 | `Inventory.Application` | Application | D, C, MA | `OrderCreatedHandler` (reservar/rechazar), `SetStockHandler` (admin dev), puertos, mapper. | Idempotente por decisión persistada por `OrderId`; el Inbox real llega en Fase 2. |
 | `Inventory.Infrastructure` | Infrastructure | A, D, C, MA | `InventoryDbContext`, repositorios, UoW, migración con `xmin`, traducción de conflictos. | Convierte `DbUpdateConcurrencyException` en `SaveOutcome.ConcurrencyConflict` para que Application reintente. |
 | `Inventory.Api` | Api | A, Infra, C, MA, MR | Consumer de `orders.order-created.v1`, `PUT /inventory/stock/{productId}`, health checks. | Endpoint de siembra **solo para desarrollo, sin autenticación en Fase 1**. |
-| `ArchitectureTests` | Tests | los 10 proyectos de `src/` | 8 tests: matriz de referencias, reglas de capas, nombres de eventos, presencia de README. | Hacen cumplir las reglas automáticamente. Si fallan, se arregla el código, nunca el test. |
+| `ArchitectureTests` | Tests | los 11 proyectos de `src/` | 8 tests: matriz de referencias, reglas de capas, nombres de eventos, presencia de README. | Hacen cumplir las reglas automáticamente. Si fallan, se arregla el código, nunca el test. |
 | `Orders.Tests` | Tests | D, A, C, MA | Tests del agregado y de handlers, con dobles en memoria y `TimeProvider` fijo. | Dominio se prueba sin infraestructura; comprueba el orden guardar → publicar. |
 | `Inventory.Tests` | Tests | D, A, C, MA | Tests de stock, reservas, idempotencia por duplicado y reintentos por concurrencia. | Cubre el riesgo central de Inventory: dos órdenes compitiendo por la última unidad. |
 | `Messaging.Abstractions.Tests` | Tests | C, MA | 5 tests: metadatos fuera del JSON body, wire type, partition key, camelCase, enums como string. | Evita que ADR 0006 se rompa sin querer (los metadatos van en headers). |
+| `Messaging.EfCore.Tests` | Tests | C, MA, ME | 2 tests con Testcontainers PostgreSQL: fila pendiente sin guardar, guardado con `SaveChangesAsync` y headers del envelope. | Verifica el contrato del outbox contra PostgreSQL real (`jsonb` normaliza el payload). Necesita Docker. |
 | `Messaging.RabbitMq.Tests` | Tests | C, MA, MR | 6 tests de integración con Testcontainers contra un broker real. | Verifica confirms, persistencia, headers, ack/nack, cold start y routing. Necesita Docker. |
 | `Orders.IntegrationTests` | Tests | `Orders.Api`, `Orders.Infrastructure`, `Inventory.Api`, `Inventory.Infrastructure` | 3 tests con Testcontainers: POST/GET de Orders, migración, y los dos E2E de Fase 1 (happy path y exceso de stock). | Ejercita HTTP + PostgreSQL + RabbitMQ reales, que los tests unitarios no cubren. Necesita Docker. |
 | `Inventory.IntegrationTests` | Tests | `Inventory.Api`, `Inventory.Infrastructure`, `Orders.Infrastructure` | 1 test de concurrencia contra PostgreSQL real: dos órdenes compiten por la última unidad y solo una reserva. | Valida `xmin` y el reintento por conflicto con base de datos real, no con dobles. Necesita Docker. |
@@ -75,6 +78,13 @@ Abreviaturas de referencias: **D** = `Domain` propio, **A** = `Application` prop
 - `IIntegrationEventHandler.cs` — manejador de entrada tipado, sin reflexión.
 - `IntegrationEventEnvelope.cs`, `OutboundMessage.cs`, `MessagingJson.cs` — envelope y serialización única.
 - **Por qué:** puertos pequeños a propósito. "Resiste la tentación de construir un bus genérico" (`docs/messaging.md`).
+
+### `src/BuildingBlocks/Ordo.BuildingBlocks.Messaging.EfCore`
+
+- `OutboxMessage.cs` / `OutboxMessageConfiguration.cs` — tabla `outbox_messages` con índice parcial sobre `occurred_on_utc` para las filas pendientes.
+- `IOutboxDbContext.cs` — superficie mínima que implementa el `DbContext` de cada servicio.
+- `EfCoreIntegrationEventPublisher.cs` — añade la fila al `DbContext` actual; no guarda ni habla con el broker.
+- **Por qué:** unificar cambio de estado y evento en una sola transacción (outbox). El relay, el inbox, retry/DLQ y la retención llegan en slices posteriores de Fase 2.
 
 ### `src/BuildingBlocks/Ordo.BuildingBlocks.Messaging.RabbitMq`
 
