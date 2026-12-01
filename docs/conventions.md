@@ -19,7 +19,7 @@
 - `sealed` by default for classes that are not designed for inheritance.
 - Prefer constructor injection with **primary constructors** where it reads clearly.
 - Async everywhere on I/O. Method names end in `Async`. Every async method that does I/O accepts a `CancellationToken` and passes it down.
-- No `async void` (except event handlers where unavoidable), no `.Result`, no `.Wait()`, no `Task.Run` to fake async.
+- No `async void`, no `.Result`, no `.Wait()`, no `Task.Run` to fake async.
 - Time comes from `TimeProvider`. Ids for new messages and aggregates use `Guid.CreateVersion7()` unless a different strategy is agreed.
 - No static mutable state. No service locator. No `IServiceProvider` injected into domain/application classes.
 - Do not catch `Exception` unless you rethrow, translate, or are at a process boundary (consumer loop, hosted service loop), and always log with context.

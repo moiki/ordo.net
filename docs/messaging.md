@@ -23,7 +23,7 @@ Ordo.Contracts/
 Rules:
 - Immutable `record`, public properties, no logic, no behavior.
 - Class name ends in `V<n>`. The **wire type** is a stable string, independent of the .NET type name: `orders.order-created.v1`.
-- Each event class declares its wire type and partition key through `IIntegrationEvent`, which is **defined in `Ordo.Contracts`** (events must implement it, and `Ordo.Contracts` has no dependencies). `Messaging.Abstractions` references `Ordo.Contracts` to use it. Whether it exposes `EventType` and `PartitionKey` as members or through an attribute plus registry is decided in an ADR during Phase 1.
+- Each event class declares its wire type and partition key through `IIntegrationEvent`, which is **defined in `Ordo.Contracts`** (events must implement it, and `Ordo.Contracts` has no dependencies). `Messaging.Abstractions` references `Ordo.Contracts` to use it. Whether it exposes `EventType` and `PartitionKey` as members or through an attribute plus registry is decided in ADR 0006 (Accepted).
 - Types allowed in payloads: `Guid`, `string`, `int`, `long`, `bool`, `DateTimeOffset` (UTC), enums serialized as **strings**, nested records, and lists of records.
 - Money: `long AmountMinor` + `string Currency` (ISO 4217). Never floating point.
 - Serialization: `System.Text.Json`, camelCase, one shared options instance in `Messaging.Abstractions`.
