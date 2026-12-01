@@ -175,6 +175,7 @@ Paso a paso con archivos:
 | [0005](adr/0005-cqrs-with-explicit-handlers-and-decorators.md) | **Accepted** | CQRS con handlers explícitos y decorators; sin mediator. |
 | [0006](adr/0006-integration-event-metadata-members.md) | **Accepted** | `EventType` y `PartitionKey` son miembros de `IIntegrationEvent`, pero no se serializan. |
 | [0007](adr/0007-message-context-for-integration-handlers.md) | **Accepted** | Dar `EventId`/`OccurredAtUtc` reales a los handlers desde el envelope. Aún sin implementar. |
+| [0008](adr/0008-phase-2-reliability-design.md) | Proposed | Diseño de Fase 2: outbox, inbox, retries/DLQ, idempotencia y desviaciones. |
 
 ## Estado real y pendientes intencionales
 
@@ -183,7 +184,7 @@ Paso a paso con archivos:
 - No existe Inbox ni Outbox; el único `TODO(phase-2)` en producción es la DLQ en `RabbitMqConsumerHost.cs`.
 - Los decorators de ADR 0005 están diseñados pero **no hay clases decorator** todavía.
 - `PUT /inventory/stock/{productId}` no tiene autenticación: usar solo en local.
-- ADRs 0001–0007 están `Accepted` (0001–0003 y 0007 aceptadas el 2026-12-01). ADR 0007 sigue sin implementar.
+- ADRs 0001–0007 están `Accepted` (0001–0003 y 0007 aceptadas el 2026-12-01). ADR 0007 sigue sin implementar. ADR 0008 (diseño de Fase 2) está `Proposed`, pendiente de aceptación formal.
 
 ## Inconsistencias que te vas a encontrar
 
