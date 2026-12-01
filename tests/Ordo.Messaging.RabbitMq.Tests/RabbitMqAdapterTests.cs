@@ -79,18 +79,18 @@ public sealed class RabbitMqAdapterTests : IAsyncLifetime
     {
         string queue = NewQueue("ack");
         await DeclareAsync(await NewChannelAsync(), queue);
-        RecordingHandler.Reset();
+        var handler = new RecordingHandler();
         CapturingLogger<RabbitMqConsumerHost> logger = new();
         await using ServiceProvider services = BuildServices(
             ConsumerSubscription.For<TestEvent>(queue, WireType),
             logger,
-            new RecordingHandler());
+            handler);
         using RabbitMqConsumerHost host = CreateHost(services, logger);
         await host.StartAsync(CancellationToken.None);
 
         TestEvent published = NewEvent();
         await PublishAsync(Envelope(published), MessagingJson.Serialize(published));
-        TestEvent handled = await RecordingHandler.Completed.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        TestEvent handled = await handler.Completed.Task.WaitAsync(TimeSpan.FromSeconds(20));
 
         handled.EventId.ShouldBe(published.EventId);
         logger.Messages.ShouldNotContain(message => message.Contains("failure", StringComparison.OrdinalIgnoreCase));
@@ -105,19 +105,19 @@ public sealed class RabbitMqAdapterTests : IAsyncLifetime
     public async Task Consumer_should_start_when_the_exchange_does_not_exist_yet()
     {
         string queue = NewQueue("cold-start");
-        RecordingHandler.Reset();
+        var handler = new RecordingHandler();
         CapturingLogger<RabbitMqConsumerHost> logger = new();
         await using ServiceProvider services = BuildServices(
             ConsumerSubscription.For<TestEvent>(queue, WireType),
             logger,
-            new RecordingHandler());
+            handler);
         using RabbitMqConsumerHost host = CreateHost(services, logger);
 
         await host.StartAsync(CancellationToken.None);
         await WaitForConsumerAsync(queue);
         TestEvent published = NewEvent();
         await PublishAsync(Envelope(published), MessagingJson.Serialize(published));
-        TestEvent handled = await RecordingHandler.Completed.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        TestEvent handled = await handler.Completed.Task.WaitAsync(TimeSpan.FromSeconds(20));
 
         handled.EventId.ShouldBe(published.EventId);
         await host.StopAsync(CancellationToken.None);
@@ -128,12 +128,12 @@ public sealed class RabbitMqAdapterTests : IAsyncLifetime
     {
         string queue = NewQueue("permanent");
         await DeclareAsync(await NewChannelAsync(), queue);
-        RecordingHandler.Reset();
+        var handler = new RecordingHandler();
         CapturingLogger<RabbitMqConsumerHost> logger = new();
         await using ServiceProvider services = BuildServices(
             ConsumerSubscription.For<TestEvent>(queue, WireType),
             logger,
-            new RecordingHandler());
+            handler);
         using RabbitMqConsumerHost host = CreateHost(services, logger);
         await host.StartAsync(CancellationToken.None);
 
@@ -141,7 +141,7 @@ public sealed class RabbitMqAdapterTests : IAsyncLifetime
         await PublishAsync(Envelope(published), "not-json");
 
         await WaitForLogAsync(logger, "Permanent failure");
-        RecordingHandler.WasCalled.ShouldBeFalse();
+        handler.WasCalled.ShouldBeFalse();
 
         await host.StopAsync(CancellationToken.None);
         await using IChannel probe = await NewChannelAsync();
@@ -154,12 +154,12 @@ public sealed class RabbitMqAdapterTests : IAsyncLifetime
     {
         string queue = NewQueue("unknown-type");
         await DeclareAsync(await NewChannelAsync(), queue);
-        RecordingHandler.Reset();
+        var handler = new RecordingHandler();
         CapturingLogger<RabbitMqConsumerHost> logger = new();
         await using ServiceProvider services = BuildServices(
             ConsumerSubscription.For<TestEvent>(queue, WireType),
             logger,
-            new RecordingHandler());
+            handler);
         using RabbitMqConsumerHost host = CreateHost(services, logger);
         await host.StartAsync(CancellationToken.None);
 
@@ -167,7 +167,7 @@ public sealed class RabbitMqAdapterTests : IAsyncLifetime
         await PublishRawAsync(WireType, Envelope(published, "tests.unknown.v1"), MessagingJson.Serialize(published));
 
         await WaitForLogAsync(logger, "Permanent failure");
-        RecordingHandler.WasCalled.ShouldBeFalse();
+        handler.WasCalled.ShouldBeFalse();
 
         await host.StopAsync(CancellationToken.None);
         await using IChannel probe = await NewChannelAsync();
@@ -180,20 +180,20 @@ public sealed class RabbitMqAdapterTests : IAsyncLifetime
     {
         string queue = NewQueue("transient");
         await DeclareAsync(await NewChannelAsync(), queue);
-        TransientHandler.Reset();
+        var handler = new TransientHandler();
         CapturingLogger<RabbitMqConsumerHost> logger = new();
         await using ServiceProvider services = BuildServices(
             ConsumerSubscription.For<TestEvent>(queue, WireType),
             logger,
-            new TransientHandler());
+            handler);
         using RabbitMqConsumerHost host = CreateHost(services, logger);
         await host.StartAsync(CancellationToken.None);
 
         TestEvent published = NewEvent();
         await PublishAsync(Envelope(published), MessagingJson.Serialize(published));
 
-        await TransientHandler.Succeeded.Task.WaitAsync(TimeSpan.FromSeconds(20));
-        TransientHandler.Attempts.ShouldBeGreaterThanOrEqualTo(2);
+        await handler.Succeeded.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        handler.Attempts.ShouldBeGreaterThanOrEqualTo(2);
         logger.Messages.ShouldContain(message => message.Contains("Transient failure", StringComparison.Ordinal));
 
         await host.StopAsync(CancellationToken.None);
@@ -335,15 +335,9 @@ public sealed class RabbitMqAdapterTests : IAsyncLifetime
 
     public sealed class RecordingHandler : IIntegrationEventHandler<TestEvent>
     {
-        public static TaskCompletionSource<TestEvent> Completed { get; private set; } = NewSource();
+        public TaskCompletionSource<TestEvent> Completed { get; } = NewSource();
 
-        public static bool WasCalled { get; private set; }
-
-        public static void Reset()
-        {
-            Completed = NewSource();
-            WasCalled = false;
-        }
+        public bool WasCalled { get; private set; }
 
         public Task HandleAsync(TestEvent integrationEvent, CancellationToken cancellationToken)
         {
@@ -358,16 +352,11 @@ public sealed class RabbitMqAdapterTests : IAsyncLifetime
 
     public sealed class TransientHandler : IIntegrationEventHandler<TestEvent>
     {
-        private static int _attempts;
-        public static TaskCompletionSource<TestEvent> Succeeded { get; private set; } = NewSource();
+        private int _attempts;
 
-        public static int Attempts => Volatile.Read(ref _attempts);
+        public TaskCompletionSource<TestEvent> Succeeded { get; } = NewSource();
 
-        public static void Reset()
-        {
-            Interlocked.Exchange(ref _attempts, 0);
-            Succeeded = NewSource();
-        }
+        public int Attempts => Volatile.Read(ref _attempts);
 
         public Task HandleAsync(TestEvent integrationEvent, CancellationToken cancellationToken)
         {
