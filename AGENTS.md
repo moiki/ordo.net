@@ -89,7 +89,9 @@ ordo/
 │   ├── Ordo.Orders.Tests/
 │   ├── Ordo.Inventory.Tests/
 │   ├── Ordo.Messaging.Abstractions.Tests/
-│   └── Ordo.Messaging.RabbitMq.Tests/
+│   ├── Ordo.Messaging.RabbitMq.Tests/
+│   ├── Ordo.Orders.IntegrationTests/
+│   └── Ordo.Inventory.IntegrationTests/
 ├── deploy/                      # docker-compose, broker config
 └── docs/                        # architecture, messaging, conventions, roadmap, adr/
 ```

@@ -24,7 +24,7 @@ docker compose -f deploy/docker-compose.yml down -v
 
 ## Docs
 
-`docs/` is the detailed source of truth; `AGENTS.md` §0 wins on conflict.
+`docs/` is the detailed source of truth; `AGENTS.md` wins on conflict (the precedence rule lives in its preamble).
 
 - `docs/NAVIGATION.md` — mapa de la solución y el porqué de cada proyecto (empieza aquí)
 - `docs/roadmap.md`
@@ -39,6 +39,7 @@ docker compose -f deploy/docker-compose.yml down -v
 |---|---|---|
 | Ordo.Contracts | Contracts | [README](src/Contracts/Ordo.Contracts/README.md) |
 | Ordo.BuildingBlocks.Messaging.Abstractions | BuildingBlocks | [README](src/BuildingBlocks/Ordo.BuildingBlocks.Messaging.Abstractions/README.md) |
+| Ordo.BuildingBlocks.Messaging.RabbitMq | BuildingBlocks | [README](src/BuildingBlocks/Ordo.BuildingBlocks.Messaging.RabbitMq/README.md) |
 | Ordo.Orders.Domain | Domain | [README](src/Orders/Ordo.Orders.Domain/README.md) |
 | Ordo.Orders.Application | Application | [README](src/Orders/Ordo.Orders.Application/README.md) |
 | Ordo.Orders.Infrastructure | Infrastructure | [README](src/Orders/Ordo.Orders.Infrastructure/README.md) |
@@ -52,4 +53,6 @@ docker compose -f deploy/docker-compose.yml down -v
 | Ordo.Messaging.RabbitMq.Tests | Tests | [README](tests/Ordo.Messaging.RabbitMq.Tests/README.md) |
 | Ordo.Orders.Tests | Tests | [README](tests/Ordo.Orders.Tests/README.md) |
 | Ordo.ArchitectureTests | Tests | [README](tests/Ordo.ArchitectureTests/README.md) |
+| Ordo.Orders.IntegrationTests | Tests | [README](tests/Ordo.Orders.IntegrationTests/README.md) |
+| Ordo.Inventory.IntegrationTests | Tests | [README](tests/Ordo.Inventory.IntegrationTests/README.md) |
 

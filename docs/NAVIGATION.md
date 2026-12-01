@@ -1,15 +1,15 @@
 # Mapa de Ordo: cómo navegar la solución y por qué está así
 
-> **Instantánea verificada contra el commit `6c82586`, fecha 2026-11-27. No normativo.**
+> **Instantánea verificada al cierre de la Fase 1, fecha 2026-12-01 (último commit de código: `bb5a191`). No normativo.**
 
-Esta guía explica los **16 proyectos** de `Ordo.slnx`, qué responsabilidad tiene cada uno y **por qué** existe con esos límites. Está pensada para abrirla junto al repositorio: empieza por la ruta rápida, baja al mapa de proyectos y, cuando quieras entender una decisión, salta a la tabla de "Decisiones y su porqué" o a la ADR correspondiente. Los identificadores, rutas y eventos se dejan en inglés para que coincidan con el código.
+Esta guía explica los **18 proyectos** de `Ordo.slnx`, qué responsabilidad tiene cada uno y **por qué** existe con esos límites. Está pensada para abrirla junto al repositorio: empieza por la ruta rápida, baja al mapa de proyectos y, cuando quieras entender una decisión, salta a la tabla de "Decisiones y su porqué" o a la ADR correspondiente. Los identificadores, rutas y eventos se dejan en inglés para que coincidan con el código.
 
 > **Regla de oro:** `AGENTS.md` manda. `docs/` es la fuente detallada. Las ADRs explican *por qué*; no se reescriben, se suplementan con una nueva.
 
 ## Ruta rápida
 
 1. Lee `AGENTS.md` (reglas no negociables) y `docs/roadmap.md` (fase actual y criterios de "hecho").
-2. Abre `Ordo.slnx`: 16 proyectos en `src/BuildingBlocks`, `src/Contracts`, `src/Orders`, `src/Inventory` y `tests`.
+2. Abre `Ordo.slnx`: 18 proyectos en `src/BuildingBlocks`, `src/Contracts`, `src/Orders`, `src/Inventory` y `tests`.
 3. Elige un caso de uso y síguelo en [Sigue un mensaje de punta a punta](#sigue-un-mensaje-de-punta-a-punta).
 4. Para entender cualquier límite, busca la fila en [Decisiones y su porqué](#decisiones-y-su-porqué).
 5. Verifica siempre con los cuatro comandos de [Comandos](#comandos-y-siguiente-paso).
@@ -23,7 +23,7 @@ Esta guía explica los **16 proyectos** de `Ordo.slnx`, qué responsabilidad tie
 | **CQRS sin librería mediadora** | `ICommandHandler<T,TResult>` / `IQueryHandler<T,TResult>` se inyectan y se llaman directamente desde endpoints y consumers. | Adapters ya son el despachador; un mediator es una dependencia innecesaria y MediatR tiene riesgo de licencia (ADR 0005). |
 
 ```
-Ordo.slnx  (16 proyectos)
+Ordo.slnx  (18 proyectos)
 ├── src/
 │   ├── BuildingBlocks/  Messaging.Abstractions · Messaging.RabbitMq
 │   ├── Contracts/       Ordo.Contracts
@@ -31,6 +31,7 @@ Ordo.slnx  (16 proyectos)
 │   └── Inventory/       Domain · Application · Infrastructure · Api
 └── tests/               ArchitectureTests · Orders.Tests · Inventory.Tests
                          Messaging.Abstractions.Tests · Messaging.RabbitMq.Tests
+                         Orders.IntegrationTests · Inventory.IntegrationTests
 ```
 
 ## Mapa de proyectos
@@ -55,6 +56,8 @@ Abreviaturas de referencias: **D** = `Domain` propio, **A** = `Application` prop
 | `Inventory.Tests` | Tests | D, A, C, MA | Tests de stock, reservas, idempotencia por duplicado y reintentos por concurrencia. | Cubre el riesgo central de Inventory: dos órdenes compitiendo por la última unidad. |
 | `Messaging.Abstractions.Tests` | Tests | C, MA | 5 tests: metadatos fuera del JSON body, wire type, partition key, camelCase, enums como string. | Evita que ADR 0006 se rompa sin querer (los metadatos van en headers). |
 | `Messaging.RabbitMq.Tests` | Tests | C, MA, MR | 6 tests de integración con Testcontainers contra un broker real. | Verifica confirms, persistencia, headers, ack/nack, cold start y routing. Necesita Docker. |
+| `Orders.IntegrationTests` | Tests | `Orders.Api`, `Orders.Infrastructure`, `Inventory.Api`, `Inventory.Infrastructure` | 3 tests con Testcontainers: POST/GET de Orders, migración, y los dos E2E de Fase 1 (happy path y exceso de stock). | Ejercita HTTP + PostgreSQL + RabbitMQ reales, que los tests unitarios no cubren. Necesita Docker. |
+| `Inventory.IntegrationTests` | Tests | `Inventory.Api`, `Inventory.Infrastructure`, `Orders.Infrastructure` | 1 test de concurrencia contra PostgreSQL real: dos órdenes compiten por la última unidad y solo una reserva. | Valida `xmin` y el reintento por conflicto con base de datos real, no con dobles. Necesita Docker. |
 
 **Cómo leer las referencias:** la matriz exacta está en `docs/architecture.md` y se valida en `tests/Ordo.ArchitectureTests/ProjectReferenceMatrixTests.cs`. Regla corta: Domain no referencia nada; Application solo D + C + MA; Infrastructure implementa los puertos; Api compone. Ningún servicio referencia a otro.
 
@@ -106,7 +109,7 @@ Abreviaturas de referencias: **D** = `Domain` propio, **A** = `Application` prop
 
 ## Sigue un mensaje de punta a punta
 
-Este es el recorrido real del happy path (verificado manualmente; aún sin cobertura automatizada, con Postgres + RabbitMQ):
+Este es el recorrido real del happy path (cubierto por `Phase1EndToEndTests`, con Postgres + RabbitMQ reales):
 
 ```mermaid
 sequenceDiagram
@@ -171,27 +174,24 @@ Paso a paso con archivos:
 | [0004](adr/0004-dotnet-10-lts-as-initial-target.md) | **Accepted** | `net10.0`, SDK 10.0.203; no migrar a .NET 11 sin nueva ADR. |
 | [0005](adr/0005-cqrs-with-explicit-handlers-and-decorators.md) | **Accepted** | CQRS con handlers explícitos y decorators; sin mediator. |
 | [0006](adr/0006-integration-event-metadata-members.md) | **Accepted** | `EventType` y `PartitionKey` son miembros de `IIntegrationEvent`, pero no se serializan. |
+| [0007](adr/0007-message-context-for-integration-handlers.md) | Proposed | Dar `EventId`/`OccurredAtUtc` reales a los handlers desde el envelope. Sin implementar. |
 
 ## Estado real y pendientes intencionales
 
-- La Fase 1 está implementada hasta el slice 5 (Inventory); **no hay checkbox marcado** en `docs/roadmap.md`: se marcan solo cuando el humano lo confirma.
-- Faltan los tests E2E (slice 6): `Testcontainers.PostgreSql` y `Microsoft.AspNetCore.Mvc.Testing` aún no están en `Directory.Packages.props`.
+- La Fase 1 está implementada hasta el slice 5b (que absorbió el slice 6: tests de integración/E2E) y el slice 7 de cierre documental. **No hay checkbox marcado** en `docs/roadmap.md`: se marca solo cuando el humano lo confirma.
+- Los tests E2E e integración existen en `tests/Ordo.Orders.IntegrationTests` y `tests/Ordo.Inventory.IntegrationTests`; `Testcontainers.PostgreSql` y `Microsoft.AspNetCore.Mvc.Testing` ya están en `Directory.Packages.props`.
 - No existe Inbox ni Outbox; el único `TODO(phase-2)` en producción es la DLQ en `RabbitMqConsumerHost.cs`.
 - Los decorators de ADR 0005 están diseñados pero **no hay clases decorator** todavía.
 - `PUT /inventory/stock/{productId}` no tiene autenticación: usar solo en local.
-- ADRs 0001–0003 siguen en `Proposed` aunque sus decisiones ya estén aplicadas.
+- ADRs 0001–0003 y 0007 siguen en `Proposed`: solo el humano las acepta.
 
 ## Inconsistencias que te vas a encontrar
 
-Reportadas para que no te sorprendan; no las resolví aquí porque el alcance era solo documentar:
+Reportadas para que no te sorprendan:
 
-1. `README.md` dice "`AGENTS.md` §0 gana en conflicto", pero `AGENTS.md` empieza en §1 (la precedencia está en el preámbulo).
-2. La tabla de READMEs del root omite `Ordo.BuildingBlocks.Messaging.RabbitMq` (sí existe y tiene README).
-3. `AGENTS.md` §5 solo lista `Ordo.ArchitectureTests` bajo `tests/`, pero hay cinco proyectos de tests.
-4. `messaging.md` y `roadmap.md` presentan la ADR 0006 como pendiente; ya está `Accepted`.
-5. `AGENTS.md` prohíbe `async void` sin excepciones; `docs/conventions.md` permite "event handlers where unavoidable". Gana `AGENTS.md`.
-6. Los READMEs de las APIs anuncian tests E2E que aún no existen.
-7. Los tests de RabbitMQ usan estado mutable estático y `Task.Delay` en polling acotado, aunque las convenciones lo desaconsejan.
+1. `AGENTS.md` prohíbe `async void` sin excepciones; `docs/conventions.md` permite "event handlers where unavoidable". Gana `AGENTS.md`.
+2. `docs/messaging.md` §2 remite a "un ADR durante la Fase 1" para el diseño de metadatos: ese ADR es el 0006, ya `Accepted`.
+3. La cobertura de concurrencia de Inventory valida PostgreSQL/`xmin` con dos `DbContext`, no el recorrido HTTP completo de dos órdenes simultáneas.
 
 ## Checklist para orientarte
 
