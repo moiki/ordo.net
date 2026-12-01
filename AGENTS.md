@@ -85,7 +85,11 @@ ordo/
 │   ├── Orders/      (Ordo.Orders.Domain | .Application | .Infrastructure | .Api)
 │   └── Inventory/   (same four projects)
 ├── tests/
-│   └── Ordo.ArchitectureTests/
+│   ├── Ordo.ArchitectureTests/
+│   ├── Ordo.Orders.Tests/
+│   ├── Ordo.Inventory.Tests/
+│   ├── Ordo.Messaging.Abstractions.Tests/
+│   └── Ordo.Messaging.RabbitMq.Tests/
 ├── deploy/                      # docker-compose, broker config
 └── docs/                        # architecture, messaging, conventions, roadmap, adr/
 ```

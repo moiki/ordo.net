@@ -1,5 +1,7 @@
 # Mapa de Ordo: cómo navegar la solución y por qué está así
 
+> **Instantánea verificada contra el commit `6c82586`, fecha 2026-11-27. No normativo.**
+
 Esta guía explica los **16 proyectos** de `Ordo.slnx`, qué responsabilidad tiene cada uno y **por qué** existe con esos límites. Está pensada para abrirla junto al repositorio: empieza por la ruta rápida, baja al mapa de proyectos y, cuando quieras entender una decisión, salta a la tabla de "Decisiones y su porqué" o a la ADR correspondiente. Los identificadores, rutas y eventos se dejan en inglés para que coincidan con el código.
 
 > **Regla de oro:** `AGENTS.md` manda. `docs/` es la fuente detallada. Las ADRs explican *por qué*; no se reescriben, se suplementan con una nueva.
@@ -39,7 +41,7 @@ Abreviaturas de referencias: **D** = `Domain` propio, **A** = `Application` prop
 |---|---|---|---|---|
 | `Ordo.Contracts` | Contracts | — | Eventos de integración inmutables (`OrderCreatedV1`, `StockReservedV1`, `StockRejectedV1`). | Único código compartido entre servicios. Nunca contiene dominio ni .NET type names en el wire. |
 | `Messaging.Abstractions` | BuildingBlocks | C | Puertos (`IIntegrationEventPublisher`, `IIntegrationEventHandler<T>`, `IBrokerPublisher`), envelope y reglas JSON. | Solo técnico y broker-agnóstico; si aparece dominio aquí, se detiene el trabajo (ADR 0002, 0006). |
-| `Messaging.RabbitMq` | BuildingBlocks | MA | Adaptador RabbitMQ 7.x async: conexión, topología, confirms, consumer con ack manual. | Aísla exchanges, routing keys, quorum queues y prefetch fuera de Application. Es el único `TODO(phase-2)`: DLQ. |
+| `Messaging.RabbitMq` | BuildingBlocks | MA | Adaptador RabbitMQ 7.x async: conexión, topología, confirms, consumer con ack manual. | Aísla exchanges, routing keys, quorum queues y prefetch fuera de Application. DLQ/retry completo queda pendiente para Fase 2 (`TODO(phase-2)`). |
 | `Orders.Domain` | Domain | — | `Order`, `OrderLine`, `Money`, `OrderStatus`, eventos de dominio. | BCL únicamente. Las transiciones inválidas se rechazan **dentro del agregado**, no en la API. |
 | `Orders.Application` | Application | D, C, MA | `CreateOrderHandler`, `GetOrderHandler`, consumers de stock, `Result`/`Error`, mapper a `OrderCreatedV1`. | Define puertos y orquesta casos de uso; sin EF, sin RabbitMQ, sin ASP.NET. |
 | `Orders.Infrastructure` | Infrastructure | A, D, C, MA | `OrdersDbContext`, repositorios, UoW y la migración `InitialCreate`. | Implementa los puertos; es el único lugar que sabe Npgsql/EF Core. Base de datos propia. |
@@ -77,7 +79,7 @@ Abreviaturas de referencias: **D** = `Domain` propio, **A** = `Application` prop
 - `RabbitMqBrokerPublisher.cs` — mensajes persistentes, `mandatory`, confirms.
 - `DirectIntegrationEventPublisher.cs` — publicación inmediata tras el commit (Fase 1).
 - `ConsumerSubscription.cs` / `RabbitMqConsumerHost.cs` — dispatch a `IIntegrationEventHandler<T>` abriendo un `IServiceScope` por mensaje; ack manual y prefetch configurable.
-- **Por qué:** todo lo específico de RabbitMQ se queda aquí para que Kafka pueda sustituirlo. Los fallos permanentes hacen nack sin requeue; los transitorios hacen requeue (DLQ pendiente para Fase 2).
+- **Por qué:** todo lo específico de RabbitMQ se queda aquí para que Kafka pueda sustituirlo. Los fallos permanentes hacen nack sin requeue; los transitorios hacen requeue. La DLQ/retry completo está pendiente para Fase 2 (`TODO(phase-2)`); hoy no existe parking-lot DLQ implementada.
 
 ## Servicio Orders — de la petición HTTP al evento
 
@@ -104,7 +106,7 @@ Abreviaturas de referencias: **D** = `Domain` propio, **A** = `Application` prop
 
 ## Sigue un mensaje de punta a punta
 
-Este es el recorrido real del happy path (verificado en vivo con Postgres + RabbitMQ):
+Este es el recorrido real del happy path (verificado manualmente; aún sin cobertura automatizada, con Postgres + RabbitMQ):
 
 ```mermaid
 sequenceDiagram
@@ -152,7 +154,7 @@ Paso a paso con archivos:
 | `EventType` = tipo de envelope + routing key | Un solo valor para contrato y enrutamiento; `PartitionKey` se conserva para Kafka. | `RabbitMqEnvelopeHeaders`, `RabbitMqTopology`. |
 | RabbitMQ.Client 7.x async (`IChannel`) | La API `IModel` es legacy. | Adaptador RabbitMQ. |
 | Mensajes persistentes + confirms + quorum + ack manual | At-least-once; el consumidor decide cuándo confirma. | `RabbitMqBrokerPublisher`, `RabbitMqConsumerHost`. |
-| Colas de reintento hacen dead-letter al **default exchange** | Si se hiciera a `ordo.events`, todos los suscriptores volverían a recibir el mensaje. | `docs/messaging.md` · DLQ aún `TODO(phase-2)`. |
+| Colas de reintento hacen dead-letter al **default exchange** | Si se hiciera a `ordo.events`, todos los suscriptores volverían a recibir el mensaje. | `docs/messaging.md` · DLQ/retry aún no implementado; pendiente `TODO(phase-2)`. |
 | Concurrencia optimista con `xmin` en `StockItem` | Conflicto en consumer es **transitorio** (reintento), no un fallo de negocio. | `StockItemConfiguration`, `EfCoreUnitOfWork`, tests de Inventory. |
 | Publicación directa en Fase 1 | Dual-write asumido y documentado; no se "arregla" antes de tiempo. | `CreateOrderHandler`, README de Orders.Application. |
 | Inbox/Outbox hechos a mano en Fase 2 | Son centrales para los objetivos de aprendizaje; los frameworks esconden la mecánica. | ADR 0003 (aún `Proposed`). |
