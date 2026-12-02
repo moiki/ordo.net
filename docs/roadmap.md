@@ -71,7 +71,7 @@
 
 **Scope**
 - Outbox in `Ordo.BuildingBlocks.Messaging.EfCore` exactly as specified in `messaging.md` section 5 (table, same-transaction write, `SKIP LOCKED` relay, confirms, attempts/dead state, retention job, trace context).
-- Swap the Application-facing `IIntegrationEventPublisher` implementation from "direct" to "outbox". **Application code must not change.**
+- Swap the Application-facing `IIntegrationEventPublisher` implementation from "direct" to "outbox". **The port must not change.** *(Correction 2026-12-02, ADR 0008: `CreateOrderHandler` now calls `PublishAsync` before `SaveChangesAsync` so the order and the outbox row commit in the same transaction. The original "Application code must not change" wording meant "the port must not change"; the publish-order change is the documented deviation.)*
 - Inbox as specified in section 6.
 - Retry queues and parking-lot DLQ as specified in section 4, including the default-exchange dead-letter detail.
 - `Idempotency-Key` support on `POST /orders`.

@@ -71,7 +71,7 @@ Keep these **small**. Resist the urge to build a generic bus.
 - (`IIntegrationEvent` itself lives in `Ordo.Contracts`; these ports use it.)
 - `IIntegrationEventPublisher` — used by Application. `PublishAsync(IIntegrationEvent, CancellationToken)`.
   - Phase 1 implementation: publishes directly to RabbitMQ.
-  - Phase 2 implementation: writes to the outbox (same DbContext/transaction). Application code does not change.
+  - Phase 2 implementation: writes to the outbox (same DbContext/transaction). The port does not change. *(Correction 2026-12-02, ADR 0008: the handler calls `PublishAsync` before `SaveChangesAsync` so both writes share the transaction; the earlier "Application code does not change" shorthand referred to the port.)*
 - `IIntegrationEventHandler<TEvent>` — implemented in Application, invoked by the consumer adapter.
 - `IBrokerPublisher` — **infrastructure-level**, used by the outbox relay to actually send to the broker. Implemented by `Messaging.RabbitMq` (and later `Messaging.Kafka`).
 - A message envelope/headers type shared by adapters.
