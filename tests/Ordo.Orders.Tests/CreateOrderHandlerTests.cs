@@ -11,7 +11,7 @@ public sealed class CreateOrderHandlerTests
     private static readonly DateTimeOffset OccurredAtUtc = new(2026, 11, 25, 10, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task HandleAsync_should_commit_then_publish_order_created()
+    public async Task HandleAsync_should_publish_then_commit_order_created()
     {
         var calls = new List<string>();
         var repository = new TestDoubles.OrderRepository();
@@ -36,7 +36,7 @@ public sealed class CreateOrderHandlerTests
         stored.Id.ShouldBe(orderId);
         stored.Status.ShouldBe(OrderStatus.Pending);
         stored.DomainEvents.ShouldBeEmpty();
-        calls.ShouldBe(["save", "publish"]);
+        calls.ShouldBe(["publish", "save"]);
 
         OrderCreatedV1 published = publisher.Published.ShouldHaveSingleItem().ShouldBeOfType<OrderCreatedV1>();
         published.EventId.ShouldNotBe(Guid.Empty);

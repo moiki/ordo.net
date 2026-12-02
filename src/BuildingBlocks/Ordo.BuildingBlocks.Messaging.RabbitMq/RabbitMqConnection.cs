@@ -25,7 +25,18 @@ public sealed class RabbitMqConnection : IAsyncDisposable
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            _connection ??= await _factory.CreateConnectionAsync(cancellationToken);
+            // A broker restart can leave the cached connection closed. Recreate it instead of
+            // failing forever on the stale instance (docs/messaging.md §5 retry loop).
+            if (_connection is null || !_connection.IsOpen)
+            {
+                if (_connection is not null)
+                {
+                    await _connection.DisposeAsync();
+                }
+
+                _connection = await _factory.CreateConnectionAsync(cancellationToken);
+            }
+
             return await _connection.CreateChannelAsync(channelOptions, cancellationToken);
         }
         finally

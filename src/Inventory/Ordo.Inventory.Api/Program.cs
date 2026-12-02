@@ -18,6 +18,10 @@ builder.Services.AddOpenApi();
 builder.Services.AddInventoryInfrastructure(inventoryConnectionString);
 builder.Services.AddRabbitMqMessaging(options => options.ConnectionString = rabbitMqConnectionString);
 
+// Deliberate transition: Inventory still publishes directly until slice 2.3 moves it to the outbox.
+// TODO(phase-2): replace this registration with AddOutboxPublisher<InventoryDbContext>().
+builder.Services.AddScoped<IIntegrationEventPublisher, DirectIntegrationEventPublisher>();
+
 // Hand-written registrations; endpoints and consumers call handlers through their interfaces (ADR 0005).
 builder.Services.AddScoped<SetStockHandler>();
 builder.Services.AddScoped<ICommandHandler<SetStockCommand, Result<StockDto>>>(services =>

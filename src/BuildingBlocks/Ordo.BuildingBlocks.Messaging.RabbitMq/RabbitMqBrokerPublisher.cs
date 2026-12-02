@@ -17,7 +17,18 @@ public sealed class RabbitMqBrokerPublisher(
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            _channel ??= await connection.CreateChannelAsync(PublishChannelOptions, cancellationToken);
+            // The outbox relay retries pending rows, so a channel closed by a broker restart must be
+            // replaced instead of reused. The connection itself recovers in RabbitMqConnection.
+            if (_channel is null || !_channel.IsOpen)
+            {
+                if (_channel is not null)
+                {
+                    await _channel.DisposeAsync();
+                }
+
+                _channel = await connection.CreateChannelAsync(PublishChannelOptions, cancellationToken);
+            }
+
             await RabbitMqTopology.DeclareExchangeAsync(_channel, options.ExchangeName, cancellationToken);
 
             // With publisher confirmation tracking enabled, BasicPublishAsync throws on nack or basic.return.

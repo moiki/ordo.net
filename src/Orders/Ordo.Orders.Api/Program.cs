@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Ordo.BuildingBlocks.Messaging.Abstractions;
+using Ordo.BuildingBlocks.Messaging.EfCore;
 using Ordo.BuildingBlocks.Messaging.RabbitMq;
 using Ordo.Contracts.Inventory;
 using Ordo.Orders.Application;
@@ -16,6 +17,9 @@ string rabbitMqConnectionString = builder.Configuration.GetConnectionString("Rab
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddOrdersInfrastructure(ordersConnectionString);
+builder.Services.AddOutboxPublisher<OrdersDbContext>();
+builder.Services.AddOutboxRelay(options =>
+    builder.Configuration.GetSection(OutboxOptions.SectionName).Bind(options));
 builder.Services.AddRabbitMqMessaging(options => options.ConnectionString = rabbitMqConnectionString);
 builder.Services.AddSingleton(TimeProvider.System);
 

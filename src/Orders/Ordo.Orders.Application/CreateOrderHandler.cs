@@ -33,14 +33,13 @@ public sealed class CreateOrderHandler(
         }
 
         await repository.AddAsync(order, cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
         OrderPlaced placed = order.DomainEvents.OfType<OrderPlaced>().Single();
 
-        // Phase 1 publishes after the commit. A crash between these two operations loses
-        // the event; the outbox in Phase 2 closes that gap without changing this handler's port.
+        // The outbox publisher only adds a row to the current DbContext. Publishing before the commit
+        // makes the business change and the outbox row atomic (ADR 0008).
         await publisher.PublishAsync(OrderEventsMapper.ToOrderCreated(placed), cancellationToken);
 
+        await unitOfWork.SaveChangesAsync(cancellationToken);
         order.ClearDomainEvents();
         return Result<Guid>.Success(order.Id);
     }

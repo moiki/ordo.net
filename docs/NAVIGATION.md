@@ -1,6 +1,6 @@
 # Mapa de Ordo: cómo navegar la solución y por qué está así
 
-> **Instantánea verificada al cierre de la Fase 1 y actualizada con el slice 2.1, fecha 2026-12-01 (último commit de código de Fase 1: `bb5a191`). No normativo.**
+> **Instantánea verificada al cierre de la Fase 1 y actualizada con el slice 2.2, fecha 2026-12-02 (último commit de código de Fase 1: `bb5a191`). No normativo.**
 
 Esta guía explica los **20 proyectos** de `Ordo.slnx`, qué responsabilidad tiene cada uno y **por qué** existe con esos límites. Está pensada para abrirla junto al repositorio: empieza por la ruta rápida, baja al mapa de proyectos y, cuando quieras entender una decisión, salta a la tabla de "Decisiones y su porqué" o a la ADR correspondiente. Los identificadores, rutas y eventos se dejan en inglés para que coincidan con el código.
 
@@ -44,20 +44,20 @@ Abreviaturas de referencias: **D** = `Domain` propio, **A** = `Application` prop
 | `Ordo.Contracts` | Contracts | — | Eventos de integración inmutables (`OrderCreatedV1`, `StockReservedV1`, `StockRejectedV1`). | Único código compartido entre servicios. Nunca contiene dominio ni .NET type names en el wire. |
 | `Messaging.Abstractions` | BuildingBlocks | C | Puertos (`IIntegrationEventPublisher`, `IIntegrationEventHandler<T>`, `IBrokerPublisher`), envelope y reglas JSON. | Solo técnico y broker-agnóstico; si aparece dominio aquí, se detiene el trabajo (ADR 0002, 0006). |
 | `Messaging.RabbitMq` | BuildingBlocks | MA | Adaptador RabbitMQ 7.x async: conexión, topología, confirms, consumer con ack manual. | Aísla exchanges, routing keys, quorum queues y prefetch fuera de Application. DLQ/retry completo queda pendiente para Fase 2 (`TODO(phase-2)`). |
-| `Messaging.EfCore` | BuildingBlocks | MA | Outbox sobre EF Core (slice 2.1): `OutboxMessage`, `IOutboxDbContext`, `EfCoreIntegrationEventPublisher` y mapeo de tabla. | El publisher añade la fila al `DbContext` del servicio; el relay y el inbox llegan en slices posteriores. Sin lógica de negocio. |
+| `Messaging.EfCore` | BuildingBlocks | MA | Outbox sobre EF Core (slice 2.2): `OutboxMessage`, `IOutboxDbContext`, `EfCoreIntegrationEventPublisher`, mapeo de tabla, relay (`FOR UPDATE SKIP LOCKED`, confirms, attempts/dead-letter) y retención. | El publisher añade la fila al `DbContext` del servicio; el relay la publica y marca el estado. El inbox llega en un slice posterior. Sin lógica de negocio. |
 | `Orders.Domain` | Domain | — | `Order`, `OrderLine`, `Money`, `OrderStatus`, eventos de dominio. | BCL únicamente. Las transiciones inválidas se rechazan **dentro del agregado**, no en la API. |
 | `Orders.Application` | Application | D, C, MA | `CreateOrderHandler`, `GetOrderHandler`, consumers de stock, `Result`/`Error`, mapper a `OrderCreatedV1`. | Define puertos y orquesta casos de uso; sin EF, sin RabbitMQ, sin ASP.NET. |
-| `Orders.Infrastructure` | Infrastructure | A, D, C, MA | `OrdersDbContext`, repositorios, UoW y la migración `InitialCreate`. | Implementa los puertos; es el único lugar que sabe Npgsql/EF Core. Base de datos propia. |
-| `Orders.Api` | Api | A, Infra, C, MA, MR | Composition root: `/orders`, `/health/*`, dos consumers de stock, DI de handlers. | Traduce HTTP → comandos y `Result` → `ProblemDetails`. Sin lógica de negocio ni `DbContext` directo. |
+| `Orders.Infrastructure` | Infrastructure | A, D, C, MA, ME | `OrdersDbContext` (también `IOutboxDbContext`), repositorios, UoW y migraciones `InitialCreate` + `AddOutboxMessages`. | Implementa los puertos; es el único lugar que sabe Npgsql/EF Core. Base de datos propia con su propia tabla de outbox. |
+| `Orders.Api` | Api | A, Infra, C, MA, ME, MR | Composition root: `/orders`, `/health/*`, dos consumers de stock, DI de handlers, `AddOutboxPublisher<OrdersDbContext>()` y relay/retención. | Traduce HTTP → comandos y `Result` → `ProblemDetails`. Sin lógica de negocio ni `DbContext` directo. |
 | `Inventory.Domain` | Domain | — | `StockItem`, `Reservation`, `ReservationLine`, estados y eventos de dominio. | Mismo aislamiento que Orders. `StockItem.Version` prepara el control de concurrencia con `xmin`. |
 | `Inventory.Application` | Application | D, C, MA | `OrderCreatedHandler` (reservar/rechazar), `SetStockHandler` (admin dev), puertos, mapper. | Idempotente por decisión persistada por `OrderId`; el Inbox real llega en Fase 2. |
 | `Inventory.Infrastructure` | Infrastructure | A, D, C, MA | `InventoryDbContext`, repositorios, UoW, migración con `xmin`, traducción de conflictos. | Convierte `DbUpdateConcurrencyException` en `SaveOutcome.ConcurrencyConflict` para que Application reintente. |
 | `Inventory.Api` | Api | A, Infra, C, MA, MR | Consumer de `orders.order-created.v1`, `PUT /inventory/stock/{productId}`, health checks. | Endpoint de siembra **solo para desarrollo, sin autenticación en Fase 1**. |
 | `ArchitectureTests` | Tests | los 11 proyectos de `src/` | 8 tests: matriz de referencias, reglas de capas, nombres de eventos, presencia de README. | Hacen cumplir las reglas automáticamente. Si fallan, se arregla el código, nunca el test. |
-| `Orders.Tests` | Tests | D, A, C, MA | Tests del agregado y de handlers, con dobles en memoria y `TimeProvider` fijo. | Dominio se prueba sin infraestructura; comprueba el orden guardar → publicar. |
+| `Orders.Tests` | Tests | D, A, C, MA | Tests del agregado y de handlers, con dobles en memoria y `TimeProvider` fijo. | Dominio se prueba sin infraestructura; comprueba el orden publicar (outbox) → guardar. |
 | `Inventory.Tests` | Tests | D, A, C, MA | Tests de stock, reservas, idempotencia por duplicado y reintentos por concurrencia. | Cubre el riesgo central de Inventory: dos órdenes compitiendo por la última unidad. |
 | `Messaging.Abstractions.Tests` | Tests | C, MA | 5 tests: metadatos fuera del JSON body, wire type, partition key, camelCase, enums como string. | Evita que ADR 0006 se rompa sin querer (los metadatos van en headers). |
-| `Messaging.EfCore.Tests` | Tests | C, MA, ME | 2 tests con Testcontainers PostgreSQL: fila pendiente sin guardar, guardado con `SaveChangesAsync` y headers del envelope. | Verifica el contrato del outbox contra PostgreSQL real (`jsonb` normaliza el payload). Necesita Docker. |
+| `Messaging.EfCore.Tests` | Tests | C, MA, ME, MR | 8 tests con Testcontainers PostgreSQL y RabbitMQ: publisher, relay, fallo/recovery del broker, dead-letter, `SKIP LOCKED`, retención y entrega real por RabbitMQ. | Verifica el outbox contra PostgreSQL real (`jsonb` normaliza el payload) y el adapter RabbitMQ tras reiniciar la aplicación del broker. Necesita Docker. |
 | `Messaging.RabbitMq.Tests` | Tests | C, MA, MR | 6 tests de integración con Testcontainers contra un broker real. | Verifica confirms, persistencia, headers, ack/nack, cold start y routing. Necesita Docker. |
 | `Orders.IntegrationTests` | Tests | `Orders.Api`, `Orders.Infrastructure`, `Inventory.Api`, `Inventory.Infrastructure` | 3 tests con Testcontainers: POST/GET de Orders, migración, y los dos E2E de Fase 1 (happy path y exceso de stock). | Ejercita HTTP + PostgreSQL + RabbitMQ reales, que los tests unitarios no cubren. Necesita Docker. |
 | `Inventory.IntegrationTests` | Tests | `Inventory.Api`, `Inventory.Infrastructure`, `Orders.Infrastructure` | 1 test de concurrencia contra PostgreSQL real: dos órdenes compiten por la última unidad y solo una reserva. | Valida `xmin` y el reintento por conflicto con base de datos real, no con dobles. Necesita Docker. |
@@ -84,13 +84,16 @@ Abreviaturas de referencias: **D** = `Domain` propio, **A** = `Application` prop
 - `OutboxMessage.cs` / `OutboxMessageConfiguration.cs` — tabla `outbox_messages` con índice parcial sobre `occurred_on_utc` para las filas pendientes.
 - `IOutboxDbContext.cs` — superficie mínima que implementa el `DbContext` de cada servicio.
 - `EfCoreIntegrationEventPublisher.cs` — añade la fila al `DbContext` actual; no guarda ni habla con el broker.
-- **Por qué:** unificar cambio de estado y evento en una sola transacción (outbox). El relay, el inbox, retry/DLQ y la retención llegan en slices posteriores de Fase 2.
+- `OutboxOptions.cs`, `OutboxBatchProcessor.cs`, `OutboxRelay.cs` — relay por lotes con `FOR UPDATE SKIP LOCKED`, publicación con confirms, `attempts`/`last_error` y dead-letter tras `MaxAttempts`.
+- `OutboxRetentionProcessor.cs` / `OutboxRetentionService.cs` — borra solo filas procesadas antiguas; conserva las dead-lettered.
+- `OutboxServiceCollectionExtensions.cs` — `AddOutboxPublisher<TContext>()` y `AddOutboxRelay(...)` para el composition root.
+- **Por qué:** unificar cambio de estado y evento en una sola transacción (outbox). El inbox, retry/DLQ del broker y la idempotencia llegan en slices posteriores de Fase 2.
 
 ### `src/BuildingBlocks/Ordo.BuildingBlocks.Messaging.RabbitMq`
 
 - `RabbitMqConnection.cs` / `RabbitMqTopology.cs` — una conexión larga, canales por operación; exchange `ordo.events` y colas quorum duraderas.
-- `RabbitMqBrokerPublisher.cs` — mensajes persistentes, `mandatory`, confirms.
-- `DirectIntegrationEventPublisher.cs` — publicación inmediata tras el commit (Fase 1).
+- `RabbitMqBrokerPublisher.cs` — mensajes persistentes, `mandatory`, confirms; recrea el canal si el broker lo cerró.
+- `DirectIntegrationEventPublisher.cs` — publicación inmediata tras el commit (Fase 1); ya no se registra implícitamente, Inventory lo registra de forma explícita hasta el slice 2.3.
 - `ConsumerSubscription.cs` / `RabbitMqConsumerHost.cs` — dispatch a `IIntegrationEventHandler<T>` abriendo un `IServiceScope` por mensaje; ack manual y prefetch configurable.
 - **Por qué:** todo lo específico de RabbitMQ se queda aquí para que Kafka pueda sustituirlo. Los fallos permanentes hacen nack sin requeue; los transitorios hacen requeue. La DLQ/retry completo está pendiente para Fase 2 (`TODO(phase-2)`); hoy no existe parking-lot DLQ implementada.
 
@@ -99,12 +102,12 @@ Abreviaturas de referencias: **D** = `Domain` propio, **A** = `Application` prop
 | Archivo clave | Qué hace | Por qué |
 |---|---|---|
 | `Orders.Api/Program.cs` | Registra DI, OpenAPI, ProblemDetails, health y los dos consumers. | Composition root: aquí se decide qué implementación concreta se usa. |
-| `Orders.Application/CreateOrderHandler.cs` | Valida, crea el agregado, guarda y publica `OrderCreatedV1`. | Guarda antes de publicar; la ventana entre ambas acciones es el **dual-write** documentado que se corrige con outbox en Fase 2. |
+| `Orders.Application/CreateOrderHandler.cs` | Valida, crea el agregado, publica `OrderCreatedV1` (outbox) y guarda. | Publica antes de guardar: el publisher de outbox solo añade la fila al mismo `DbContext`, así que orden y evento son atómicos (ADR 0008). |
 | `Orders.Domain/Order.cs` | Máquina de estados (Pending → AwaitingPayment → Confirmed / Cancelled). |Los eventos de dominio se lanzan aquí, nunca se serializan directamente. |
 | `Orders.Application/OrderEventsMapper.cs` | Traduce `OrderPlaced` → `OrderCreatedV1`. | El dominio no conoce contratos públicos; el mapeo es explícito y versionable. |
 | `Orders.Application/StockReservedHandler.cs` / `StockRejectedHandler.cs` | Reaccionan al stock → `AwaitingPayment` o `Cancelled`. | Idempotentes: si el evento llega dos veces, el estado ya es el esperado y no hay nuevo efecto. |
 | `Orders.Infrastructure/Persistence/OrderConfiguration.cs` | Mapea `orders`, `Money` como `ComplexProperty` y `order_lines` con PK `(OrderId, ProductId)`. | Evita columnas shadow nulas y líneas duplicadas por producto. |
-| `Orders.Infrastructure/Persistence/Migrations/` | `InitialCreate` + snapshot de EF. | Esquema versionado; se aplica explícitamente con `dotnet ef database update`. |
+| `Orders.Infrastructure/Persistence/Migrations/` | `InitialCreate` + `AddOutboxMessages` + snapshot de EF. | Esquema versionado; se aplica explícitamente con `dotnet ef database update`. |
 
 ## Servicio Inventory — de la reserva al resultado
 
