@@ -11,6 +11,7 @@ artifacts/
 ## IDE
 .vs/
 .idea/
+.openidea/
 .vscode/
 *.DotSettings.user
 
