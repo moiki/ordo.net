@@ -22,6 +22,35 @@
 
 ---
 
+## MVP path (recorded 2026-12-02)
+
+Phase 2 is the current phase. After it is accepted, the first **closed demo** is a subset of Phase 3 plus the email part of Phase 4. Kafka does not enter the MVP until a new decision.
+
+| Step | Scope | Status |
+|---|---|---|
+| 1. Phase 2 | Slices 2.3–2.7 (see the Phase 2 execution plan below) | In progress |
+| 2. Closed demo | Payments with `FakePaymentGateway`, the full saga and one email per transition through Mailpit. Local-only unless a deployment is approved | Planned |
+| 3. Commercial scope | Catalog/pricing, auth/tenant, real payment provider and deployment. Each needs a decision and, where it changes an architecture rule or adds a dependency, an ADR | Not started |
+| 4. Kafka | Adapter only after the above; deliberately outside the MVP | Out of scope for now |
+
+**Decisions recorded 2026-12-02**
+
+| Decision | Status |
+|---|---|
+| The remaining Phase 2 slices are 2.3 Inventory outbox → 2.4 Inbox → 2.5 retry tiers/DLQ → 2.6 `Idempotency-Key` → 2.7 checkpoint/docs, one commit per slice, with build/tests/format green | Recorded |
+| Publish-before-save in the two handlers is the accepted outbox deviation | Accepted (ADR 0008) |
+| Retry tiers: verify first whether quorum queues support `x-message-ttl` on RabbitMQ 4.4.1. If they do not, use classic durable queues **only for the retry tiers** and record the deviation in an ADR | Recorded criterion |
+| The closed demo is Phase 3 with the fake gateway plus the email part of Phase 4, delivered as slices D1–D4 (Payments, saga, Notifications/Mailpit, runbook) | Recorded |
+| Kafka stays out of the MVP; RabbitMQ is the only broker | Recorded |
+| `MailKit` for the SMTP adapter | Pending human approval (ask before D3) |
+| Server-side price list instead of trusting client-supplied prices | Pending decision (recommended before the demo) |
+| Static API key for the closed demo instead of full auth/tenant | Pending decision |
+| Demo deployment target | Pending decision (needed at D4) |
+
+The session handoff with the exact next steps is [`docs/plans/phase-2-mvp-handoff-2026-12-02.md`](plans/phase-2-mvp-handoff-2026-12-02.md).
+
+---
+
 ## Phase 0: Foundations
 
 **Scope**
@@ -87,6 +116,27 @@
 
 **Out of scope**: Kafka, Debezium/CDC, `LISTEN/NOTIFY` optimization.
 
+### Execution plan (recorded 2026-12-02)
+
+| # | Slice | Main change | Verification | State |
+|---|---|---|---|---|
+| 2.0 | ADR 0008 | Accepted design and deviations | Review | Done (`6ffd398`, `912755e`) |
+| 2.1 | Outbox mapping + publisher | `Messaging.EfCore` types, mapping and `EfCoreIntegrationEventPublisher` | Unit tests | Done (`6caa8dc`) |
+| 2.2 | Orders outbox | Publish before save, `OrdersDbContext : IOutboxDbContext`, relay + retention, migration | Integration tests | Done (`557d2ce`) |
+| 2.3 | Inventory outbox | Same as 2.2 for Inventory; remove the explicit direct publisher | Happy path, stock rejection and concurrency stay green | Next |
+| 2.4 | Inbox | `IInboxStore` in Abstractions + EF implementation; dispatch receives the envelope; migrations in both services | Duplicate delivery → one effect, second ack + skip | Pending |
+| 2.5 | Retry tiers + DLQ | `<queue>.retry.<n>` with TTL, dead-letter to the default exchange, `<queue>.dlq`, `x-ordo-attempt`, permanent/transient classification | Transient retries then succeeds; permanent ends in `.dlq` with reason | Pending |
+| 2.6 | `Idempotency-Key` | Header + `idempotency_keys` table + `SaveOutcome.DuplicateKey`; 409 on hash mismatch | Same key twice → one order; different payload → 409 | Pending |
+| 2.7 | Checkpoint + close-out | `net11.0` package checkpoint, READMEs/NAVIGATION/root README, final report | Full restore/build/test/format | Pending |
+
+Design notes for these slices:
+
+- **2.3**: `ChangeTracker.Clear()` on a concurrency conflict already discards the outbox row from the failed attempt, so publishing inside the existing retry loop stays atomic per attempt.
+- **2.4**: the EF inbox opens the transaction on the service `DbContext`; the handler's `SaveChangesAsync` joins it. Duplicate → rollback + ack; exception → rollback + nack. Handlers must not open their own transaction.
+- **2.5**: the consumer host needs a separate publish channel for retries because channels are not thread-safe.
+- **2.6**: the idempotency row and the order commit in the same transaction. Unique-violation translation stays in Infrastructure so Application never sees Npgsql/EF.
+- No new NuGet packages are expected in Phase 2.
+
 ---
 
 ## Phase 3: Payments + full saga with compensation
@@ -105,6 +155,8 @@
 
 **Out of scope**: real payment provider (a Stripe sandbox adapter is an optional later extra and needs approval and an ADR).
 
+> **MVP note (2026-12-02):** the first closed demo implements this phase with the fake gateway and no real provider. See [MVP path](#mvp-path-recorded-2026-12-02).
+
 ---
 
 ## Phase 4: Notifications
@@ -121,6 +173,8 @@
 - A failing email sender triggers retries and ends in the DLQ without impacting Orders.
 
 **Out of scope**: real push provider, HTML design polish, user preference management.
+
+> **MVP note (2026-12-02):** the closed demo uses only the email path (`IEmailSender` → Mailpit). The push adapter stays out.
 
 ---
 
