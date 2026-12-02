@@ -1,7 +1,8 @@
 # 0008. Phase 2 reliability design: outbox, inbox, retries and idempotency
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
+- Accepted: 2026-12-01
 
 ## Context
 
